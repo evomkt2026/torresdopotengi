@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { z } from "zod";
+import { WHATSAPP_NUMBER } from "@/components/WhatsAppButton";
 
 const schema = z.object({
   nome: z.string().trim().min(2, "Informe seu nome").max(80),
@@ -9,8 +10,27 @@ const schema = z.object({
   interesse: z.enum(["morar", "investir"]),
 });
 
+type Lead = z.infer<typeof schema>;
+
+export function leadMessage(lead: Lead) {
+  return [
+    "Olá! Tenho interesse no Torres do Potengi.",
+    "",
+    `Nome: ${lead.nome}`,
+    `Telefone: ${lead.telefone}`,
+    `WhatsApp: ${lead.whatsapp}`,
+    `E-mail: ${lead.email}`,
+    `Interesse: ${lead.interesse === "morar" ? "Morar" : "Investir"}`,
+  ].join("\n");
+}
+
+export function leadWhatsAppUrl(lead: Lead) {
+  return `https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(leadMessage(lead))}`;
+}
+
 export function ContactForm() {
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [sentUrl, setSentUrl] = useState<string | null>(null);
+  const [popupBlocked, setPopupBlocked] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -30,19 +50,42 @@ export function ContactForm() {
       return;
     }
     setErrors({});
-    setStatus("sending");
-    // Integração CRM/Meta/Analytics — placeholder
-    setTimeout(() => setStatus("sent"), 700);
+    const url = leadWhatsAppUrl(parsed.data);
+    const opened = window.open(url, "_blank", "noopener,noreferrer");
+    setPopupBlocked(!opened);
+    setSentUrl(url);
   };
 
   const field = "w-full border-0 border-b border-border/80 bg-transparent px-1 py-3 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-bronze focus:outline-none transition-colors";
 
-  if (status === "sent") {
+  if (sentUrl) {
     return (
-      <div className="text-center py-12">
-        <div className="eyebrow mb-4">Obrigado</div>
-        <h3 className="text-3xl md:text-4xl mb-3">Recebemos seu contato</h3>
-        <p className="text-muted-foreground">Nosso time entrará em contato em breve.</p>
+      <div className="text-center py-10">
+        <div className="eyebrow mb-4">Quase lá</div>
+        <h3 className="text-3xl md:text-4xl mb-3">Envie a mensagem no WhatsApp</h3>
+        <p className="text-muted-foreground mb-7">
+          Abrimos o WhatsApp com seus dados prontos. Basta apertar enviar para falar com nossa equipe.
+        </p>
+        <a
+          href={sentUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group inline-flex w-full items-center justify-center gap-3 bg-primary px-8 py-5 text-sm tracking-[0.2em] text-primary-foreground uppercase transition hover:bg-primary/90"
+        >
+          Abrir WhatsApp
+        </a>
+        {popupBlocked && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            A janela não abriu automaticamente? Use o botão acima.
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => { setSentUrl(null); setPopupBlocked(false); }}
+          className="mt-6 text-xs uppercase tracking-[0.2em] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Corrigir dados
+        </button>
       </div>
     );
   }
@@ -85,10 +128,9 @@ export function ContactForm() {
       </div>
       <button
         type="submit"
-        disabled={status === "sending"}
-        className="group inline-flex w-full items-center justify-center gap-3 bg-primary px-8 py-5 text-sm tracking-[0.2em] text-primary-foreground uppercase transition hover:bg-primary/90 disabled:opacity-60"
+        className="group inline-flex w-full items-center justify-center gap-3 bg-primary px-8 py-5 text-sm tracking-[0.2em] text-primary-foreground uppercase transition hover:bg-primary/90"
       >
-        {status === "sending" ? "Enviando..." : "Quero Receber Informações"}
+        Quero Receber Informações
       </button>
       <p className="text-xs text-muted-foreground text-center">
         Seus dados são tratados com sigilo conforme a LGPD.
